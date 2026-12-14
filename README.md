@@ -1,4 +1,4 @@
-<img align="right" src="https://images.luminyra.dev/luminyra/github/glot/logo.webp" alt="A teal dictionary with two speech bubbles marked A and 文." width="96" height="96">
+<img align="right" src="https://images.luminyra.dev/luminyra/github/glot/logo-v4.webp" alt="Two speech bubbles." width="96" height="96">
 
 # glot
 
@@ -20,7 +20,7 @@ glot (from "polyglot") translates what your service says to people, mainly API e
 - **Cheap.** Picking a locale does not allocate, and a message without parameters renders in 9 ns. Standard library only.
 
 <p align="center">
-  <img src="https://images.luminyra.dev/luminyra/github/glot/cover.webp" alt="A bound dictionary with a coral bookmark and two brass speech bubbles." width="640">
+  <img src="https://images.luminyra.dev/luminyra/github/glot/cover-v4.webp" alt="Two speech bubbles rise from the facing pages of a dictionary." width="640">
 </p>
 
 ## Contents
@@ -56,7 +56,7 @@ glot requires Go 1.27 or later and uses the standard library only. The CLDR plur
 
 ## Getting started
 
-<p align="center"><a href="https://images.luminyra.dev/luminyra/github/glot/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/glot/demo.webp" alt="For an English shopping cart with a count of 2, glot selects the plural form and displays 2 items." width="760"></a></p>
+<p align="center"><a href="https://images.luminyra.dev/luminyra/github/glot/demo-v4.webp"><img src="https://images.luminyra.dev/luminyra/github/glot/demo-v4.webp" alt="For English, count 1 selects the one form and count 2 selects other. The cart shows 1 item or 2 items." width="760"></a></p>
 
 Copy this into `main.go` and run it with `go run .`. The files would normally be in a `locales` directory:
 
