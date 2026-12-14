@@ -1,0 +1,16 @@
+// Package glot translates messages, such as API errors and emails, into the
+// reader's language. It uses the standard library only.
+//
+// [Load] reads one file per locale from one or more file systems, later ones
+// overriding earlier ones. Messages have named placeholders, "{name}", and
+// plural forms that follow the CLDR cardinal rules of every language.
+// [Bundle.For] picks the locale for an Accept-Language value without ever
+// serving another script, so that zh-TW readers do not get Simplified
+// Chinese, and [Localizer.T] renders a message.
+//
+// [Bundle.Middleware] puts a localizer into each request's context,
+// [Builtin] holds translations for veto's reasons and trans's codes,
+// [Bundle.Translate] plugs a bundle into github.com/luminyra/trans,
+// [Bundle.Check] finds missing translations in CI, and a [Reloader] loads
+// changed files while the program runs.
+package glot

@@ -1,0 +1,51 @@
+{
+  "veto/REQUIRED": "is required",
+  "veto/ONE_OF": "must be one of {values}",
+  "veto/TOO_SMALL": "must be at least {min}",
+  "veto/TOO_LARGE": "must be at most {max}",
+  "veto/OUT_OF_RANGE": "must be between {min} and {max}",
+  "veto/TOO_SHORT": {
+    "one": "must be at least {count} character",
+    "other": "must be at least {count} characters"
+  },
+  "veto/TOO_LONG": {
+    "one": "must be at most {count} character",
+    "other": "must be at most {count} characters"
+  },
+  "veto/TOO_FEW": {
+    "one": "must have at least {count} item",
+    "other": "must have at least {count} items"
+  },
+  "veto/TOO_MANY": {
+    "one": "must have at most {count} item",
+    "other": "must have at most {count} items"
+  },
+  "veto/INVALID_FORMAT": "has an invalid format",
+  "veto/EMAIL": "must be an email address",
+  "veto/URL": "must be an absolute http or https URL",
+  "veto/UUID": "must be a UUID",
+  "veto/PRINTABLE": "must not contain control characters",
+  "veto/DUPLICATE": "duplicates the item at index {index}",
+  "veto/INVALID_VALUE": "has an invalid value",
+  "veto/INVALID_TYPE": "must be of type {type}",
+  "veto/OMITTED": "and {count} more",
+  "trans/CANCELLED": "The request was cancelled",
+  "trans/UNKNOWN": "An unknown error occurred",
+  "trans/INVALID_ARGUMENT": "The request is invalid",
+  "trans/DEADLINE_EXCEEDED": "The request timed out",
+  "trans/NOT_FOUND": "Not found",
+  "trans/ALREADY_EXISTS": "Already exists",
+  "trans/PERMISSION_DENIED": "Permission denied",
+  "trans/RESOURCE_EXHAUSTED": "Too many requests, try again later",
+  "trans/FAILED_PRECONDITION": "The operation is not possible in the current state",
+  "trans/ABORTED": "The request conflicted with another one, try again",
+  "trans/OUT_OF_RANGE": "The value is out of range",
+  "trans/UNIMPLEMENTED": "This operation is not supported",
+  "trans/INTERNAL": "Something went wrong on our side",
+  "trans/UNAVAILABLE": "The service is unavailable, try again later",
+  "trans/DATA_LOSS": "Data was lost or corrupted",
+  "trans/UNAUTHENTICATED": "Sign in to continue",
+  "trans/HTTP_405": "Method not allowed",
+  "trans/HTTP_413": "The request is too large",
+  "trans/HTTP_415": "Unsupported content type"
+}
