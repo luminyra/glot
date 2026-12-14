@@ -1,10 +1,14 @@
 package glot_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing/fstest"
+	"time"
 
 	"github.com/luminyra/glot"
 )
@@ -95,4 +99,92 @@ func ExampleBundle_Require() {
 	// Output:
 	// glot: 1 translation issues
 	// en: shop.example.com/BUSY: missing
+}
+
+// A Reloader serves the bundle that is current, so a reload changes the
+// translations without a restart. The trigger here waits for a signal from
+// the example; conf.Poll and conf.Signal fit the same place.
+func ExampleReloader_Run() {
+	files := fstest.MapFS{
+		"en.json": {Data: []byte(`{"greeting": "Hello, {name}!"}`)},
+	}
+	reloader, err := glot.NewReloader(glot.Options{Default: "en"}, files)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(reloader.For("en").T("greeting", "name", "Ann"))
+
+	edited := make(chan struct{})
+	trigger := func(ctx context.Context, notify func()) error {
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-edited:
+				notify()
+			}
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- reloader.Run(ctx, trigger) }()
+
+	// The example changes the file, then signals; the sends order the write
+	// before the reload.
+	files["en.json"] = &fstest.MapFile{Data: []byte(`{"greeting": "Welcome back, {name}!"}`)}
+	before := reloader.Bundle()
+	edited <- struct{}{}
+	for reloader.Bundle() == before {
+		time.Sleep(time.Millisecond)
+	}
+	fmt.Println(reloader.For("en").T("greeting", "name", "Ann"))
+
+	cancel()
+	fmt.Println(<-done)
+	// Output:
+	// Hello, Ann!
+	// Welcome back, Ann!
+	// <nil>
+}
+
+// decodeProperties reads the key = value lines of a .properties file, which
+// Options.Decode gets for the files that do not end in .json.
+func decodeProperties(data []byte, v any) error {
+	target, ok := v.(*map[string]any)
+	if !ok {
+		return errors.New("decodeProperties: want *map[string]any")
+	}
+	values := map[string]any{}
+	for line := range strings.Lines(string(data)) {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, found := strings.Cut(line, "=")
+		if !found {
+			return fmt.Errorf("line %q has no =", line)
+		}
+		values[strings.TrimSpace(key)] = strings.TrimSpace(value)
+	}
+	*target = values
+	return nil
+}
+
+// Options.Decode loads the files that do not end in .json, here a simple
+// properties format; the file name still gives the locale.
+func ExampleOptions_Decode() {
+	bundle, err := glot.Load(glot.Options{Default: "en", Decode: decodeProperties}, fstest.MapFS{
+		"en.properties":    {Data: []byte("# English\ngreeting = Hello, {name}!\n")},
+		"zh-CN.properties": {Data: []byte("greeting = 你好，{name}！\n")},
+	})
+	if err != nil {
+		panic(err)
+	}
+	for _, header := range []string{"en", "zh-CN"} {
+		l := bundle.For(header)
+		fmt.Println(l.Language(), l.T("greeting", "name", "Ann"))
+	}
+	// Output:
+	// en Hello, Ann!
+	// zh-CN 你好，Ann！
 }
