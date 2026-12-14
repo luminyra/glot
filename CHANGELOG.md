@@ -14,6 +14,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Localizer.T` and `Lookup`, context helpers, `net/http` middleware and `Bundle.Translate` for `github.com/luminyra/trans`.
 - `Bundle.Check` for missing and extra keys, placeholder mismatches and missing plural forms.
 - `Reloader` with `Reload` and `Run`.
-- Translations in `en` and `zh-CN` of veto's reasons and trans's codes and messages, loaded by default; `Options.NoBuiltin` turns them off.
+- Translations in `en` and `zh-CN` of veto's reasons and trans's codes and messages, including the reasons of its gateway's binding errors, loaded by default; `Options.NoBuiltin` turns them off.
 - `Options.OnMissing` reports missing translations and parameters, once each and bounded; the default logs a warning.
 - `Bundle.Require` checks that every locale translates a set of keys with their parameters.

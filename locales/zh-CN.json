@@ -57,5 +57,11 @@
   "trans/INVALID_REQUEST": "请求无效",
   "trans/UNREADABLE_BODY": "无法读取请求体",
   "trans.luminyra.dev/CIRCUIT_OPEN": "服务暂时不可用，请稍后再试",
-  "trans/INVALID_BODY": "请求体的格式或字段类型不正确"
+  "trans/INVALID_BODY": "请求体的格式或字段类型不正确",
+  "veto/DUPLICATE_PARAMETER": "只能提供一次",
+  "veto/CONFLICTS_WITH_BODY": "已包含在请求体中",
+  "veto/RESERVED_PARAMETER": "不能通过查询参数设置",
+  "veto/CONFLICTS_WITH": "与 {other} 冲突",
+  "veto/CONFLICTING_VALUES": "只能设置其中一个选项",
+  "trans/INVALID_QUERY": "查询参数格式不正确"
 }

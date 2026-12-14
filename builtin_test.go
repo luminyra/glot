@@ -158,7 +158,7 @@ func TestBuiltin(t *testing.T) {
 	messages := make(map[string]map[string]any)
 	for key := range strings.FieldsSeq(string(listed)) {
 		messages[key] = map[string]any{"count": 2, "min": "1", "max": "9", "values": []string{"a"},
-			"index": 0, "type": "x", "field": "f", "message": "m"}
+			"index": 0, "type": "x", "field": "f", "message": "m", "other": "o"}
 	}
 	if len(messages) < 40 {
 		t.Fatal("too few keys", len(messages))
