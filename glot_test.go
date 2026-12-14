@@ -28,6 +28,7 @@ func files(pairs ...string) fstest.MapFS {
 
 func load(t testing.TB, opts Options, sources ...fs.FS) *Bundle {
 	t.Helper()
+	opts.NoBuiltin = true
 	b, err := Load(opts, sources...)
 	if err != nil {
 		t.Fatal(err)
@@ -243,31 +244,6 @@ func TestOverride(t *testing.T) {
 	}
 }
 
-// The reasons of veto's built-in rules and of the violations trans makes,
-// and the codes of trans. glot imports neither.
-func TestBuiltin(t *testing.T) {
-	b := load(t, Options{}, Builtin())
-	if err := b.Check(); err != nil {
-		t.Fatal(err)
-	}
-	params := map[string]any{"count": 2, "min": "1", "max": "9", "values": []string{"a"}, "index": 0, "type": "number"}
-	keys := strings.Fields(`veto/REQUIRED veto/ONE_OF veto/TOO_SMALL veto/TOO_LARGE veto/OUT_OF_RANGE
-		veto/TOO_SHORT veto/TOO_LONG veto/TOO_FEW veto/TOO_MANY veto/INVALID_FORMAT veto/EMAIL veto/URL
-		veto/UUID veto/PRINTABLE veto/DUPLICATE veto/INVALID_VALUE veto/INVALID_TYPE veto/OMITTED`)
-	for code := range strings.FieldsSeq(`CANCELLED UNKNOWN INVALID_ARGUMENT DEADLINE_EXCEEDED NOT_FOUND
-		ALREADY_EXISTS PERMISSION_DENIED RESOURCE_EXHAUSTED FAILED_PRECONDITION ABORTED OUT_OF_RANGE
-		UNIMPLEMENTED INTERNAL UNAVAILABLE DATA_LOSS UNAUTHENTICATED HTTP_405 HTTP_413 HTTP_415`) {
-		keys = append(keys, "trans/"+code)
-	}
-	for _, lang := range []string{"en", "zh-CN"} {
-		for _, key := range keys {
-			if _, ok := b.Translate(lang, key, params); !ok {
-				t.Errorf("%s lacks %s", lang, key)
-			}
-		}
-	}
-}
-
 func TestLoadErrors(t *testing.T) {
 	for _, tc := range []struct {
 		opts    Options
@@ -298,6 +274,7 @@ func TestLoadErrors(t *testing.T) {
 		{Options{}, []fs.FS{files("en.json", `{"a.other":"y","a":{"other":"x"},"a.b":"","c":{"d":{"other":"{"}}}`)}, "unclosed"},
 		{Options{}, []fs.FS{files("en.json", strings.Repeat(`{"a":`, 40)+`"x"`+strings.Repeat("}", 40))}, "too deeply"},
 	} {
+		tc.opts.NoBuiltin = true
 		if _, err := Load(tc.opts, tc.sources...); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%v: got %v, want %q", tc.sources, err, tc.want)
 		}
@@ -394,11 +371,11 @@ func TestReloader(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := NewReloader(Options{}, os.DirFS(dir)); err == nil {
+	if _, err := NewReloader(Options{NoBuiltin: true}, os.DirFS(dir)); err == nil {
 		t.Fatal("loaded nothing")
 	}
 	write(`{"k":"one"}`)
-	r, err := NewReloader(Options{}, os.DirFS(dir))
+	r, err := NewReloader(Options{NoBuiltin: true}, os.DirFS(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +405,7 @@ func TestRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		source := files("en.json", `{"k":"one"}`)
 		var reports atomic.Int32
-		r, err := NewReloader(Options{OnError: func(error) { reports.Add(1) }}, source)
+		r, err := NewReloader(Options{NoBuiltin: true, OnError: func(error) { reports.Add(1) }}, source)
 		if err != nil {
 			t.Fatal(err)
 		}

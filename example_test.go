@@ -22,7 +22,7 @@ var locales = fstest.MapFS{
 }
 
 func Example() {
-	bundle, err := glot.Load(glot.Options{Default: "en"}, glot.Builtin(), locales)
+	bundle, err := glot.Load(glot.Options{Default: "en"}, locales)
 	if err != nil {
 		panic(err)
 	}
@@ -37,12 +37,12 @@ func Example() {
 }
 
 func ExampleBundle_Translate() {
-	bundle, err := glot.Load(glot.Options{}, glot.Builtin())
+	bundle, err := glot.Load(glot.Options{})
 	if err != nil {
 		panic(err)
 	}
 	fmt.Println(bundle.Translate("zh", "veto/TOO_SHORT", map[string]any{"count": 12}))
-	_, ok := bundle.Translate("zh", "veto/TOO_SHORT", nil) // count is not given
+	_, ok := bundle.Translate("zh", "veto/TOO_SHORT", nil) // count is not given: logged once
 	fmt.Println(ok)
 	// Output:
 	// 至少需要 12 个字符 true
@@ -66,7 +66,7 @@ func ExampleBundle_Middleware() {
 }
 
 func ExampleBundle_Check() {
-	bundle, err := glot.Load(glot.Options{}, fstest.MapFS{
+	bundle, err := glot.Load(glot.Options{NoBuiltin: true}, fstest.MapFS{
 		"en.json":    {Data: []byte(`{"greeting": "Hello, {name}!", "bye": "Bye"}`)},
 		"zh-CN.json": {Data: []byte(`{"greeting": "你好！"}`)},
 	})
@@ -78,4 +78,21 @@ func ExampleBundle_Check() {
 	// glot: 2 translation issues
 	// zh-CN: bye: missing
 	// zh-CN: greeting: placeholders (default has [name], locale has [])
+}
+
+func ExampleBundle_Require() {
+	bundle, err := glot.Load(glot.Options{NoBuiltin: true}, fstest.MapFS{
+		"en.json": {Data: []byte(`{"shop.example.com/CLOSED": "Order {id} is closed."}`)},
+	})
+	if err != nil {
+		panic(err)
+	}
+	// trans.Messages returns this map for declared errors.
+	fmt.Println(bundle.Require(map[string]map[string]any{
+		"shop.example.com/CLOSED": {"id": 0},
+		"shop.example.com/BUSY":   {},
+	}))
+	// Output:
+	// glot: 1 translation issues
+	// en: shop.example.com/BUSY: missing
 }

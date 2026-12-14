@@ -19,6 +19,7 @@ type Reloader struct {
 	opts     Options
 	sources  []fs.FS
 	current  atomic.Pointer[Bundle]
+	missing  *reporter  // shared by the bundles, so a reload does not report again
 	mu       sync.Mutex // serializes reloads
 	running  atomic.Bool
 	debounce time.Duration
@@ -31,6 +32,7 @@ func NewReloader(opts Options, sources ...fs.FS) (*Reloader, error) {
 	if err != nil {
 		return nil, err
 	}
+	r.missing = b.fallback.missing
 	r.current.Store(b)
 	return r, nil
 }
@@ -63,6 +65,9 @@ func (r *Reloader) Reload() error {
 	b, err := Load(r.opts, r.sources...)
 	if err != nil {
 		return err
+	}
+	for _, l := range b.localizers {
+		l.missing = r.missing
 	}
 	r.current.Store(b)
 	return nil

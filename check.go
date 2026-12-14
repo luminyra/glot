@@ -10,9 +10,9 @@ import (
 type IssueKind string
 
 const (
-	// Missing is a key of the default locale that the locale cannot find
+	// KindMissing is a key of the default locale that the locale cannot find
 	// among the locales of its language and script.
-	Missing IssueKind = "missing"
+	KindMissing IssueKind = "missing"
 	// Extra is a key that the default locale does not have.
 	Extra IssueKind = "extra"
 	// Placeholders is a message whose parameters differ from the default's.
@@ -78,6 +78,9 @@ func (b *Bundle) Check() error {
 			issues = append(issues, Issue{Locale: own.tag, Key: key, Kind: kind, Detail: detail})
 		}
 		for key, want := range reference {
+			if strings.HasPrefix(key, "field/") {
+				continue
+			}
 			var found *message
 			for _, l := range localizer.chain {
 				if l.lang == own.lang && l.script == own.script && l.messages[key] != nil {
@@ -86,7 +89,7 @@ func (b *Bundle) Check() error {
 				}
 			}
 			if found == nil {
-				add(key, Missing, "")
+				add(key, KindMissing, "")
 				continue
 			}
 			plural := want.plural || found.plural
@@ -95,7 +98,7 @@ func (b *Bundle) Check() error {
 			}
 		}
 		for key, m := range own.messages {
-			if reference[key] == nil {
+			if reference[key] == nil && !strings.HasPrefix(key, "field/") {
 				add(key, Extra, "")
 			}
 			if !m.plural {
@@ -110,11 +113,63 @@ func (b *Bundle) Check() error {
 			}
 		}
 	}
+	return checkError(issues)
+}
+
+func checkError(issues []Issue) error {
 	if len(issues) == 0 {
 		return nil
 	}
 	slices.SortFunc(issues, func(a, z Issue) int { return strings.Compare(a.String(), z.String()) })
 	return &CheckError{Issues: issues}
+}
+
+// Require checks that every locale can render each of messages, keyed by
+// message key, in its own language: the default locale does not stand in.
+// The value of a key holds the parameters that the program passes, whose
+// values do not matter; a message that uses another is an issue. A nil value
+// checks only that the key exists. It returns a [*CheckError] or nil.
+//
+// trans.Messages of github.com/luminyra/trans returns this map for an API's
+// errors, so that a test fails while one of them lacks a translation:
+//
+//	if err := bundle.Require(trans.Messages(errOrderNotFound, errOrderClosed)); err != nil {
+//		t.Error(err)
+//	}
+func (b *Bundle) Require(messages map[string]map[string]any) error {
+	var issues []Issue
+	for _, localizer := range b.localizers {
+		own := localizer.chain[0]
+		for key, params := range messages {
+			var found *message
+			for _, l := range localizer.chain {
+				if l.lang == own.lang && l.script == own.script && l.messages[key] != nil {
+					found = l.messages[key]
+					break
+				}
+			}
+			if found == nil {
+				issues = append(issues, Issue{Locale: own.tag, Key: key, Kind: KindMissing})
+				continue
+			}
+			if params == nil {
+				continue
+			}
+			used := found.params(false)
+			if _, counted := params[countParam]; found.plural && !counted {
+				used = append(used, countParam)
+				slices.Sort(used)
+				used = slices.Compact(used)
+			}
+			for _, name := range used {
+				if _, ok := params[name]; !ok {
+					issues = append(issues, Issue{Locale: own.tag, Key: key, Kind: Placeholders,
+						Detail: "{" + name + "} is not passed"})
+				}
+			}
+		}
+	}
+	return checkError(issues)
 }
 
 // params returns the sorted parameter names of every form. In a plural

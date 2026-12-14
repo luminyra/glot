@@ -86,14 +86,18 @@ func (a args) get(name string) (any, bool) {
 	return nil, false
 }
 
-// render expands m for a. Without strict, a missing parameter stays as
-// "{name}"; with it, rendering reports false.
-func (l *locale) render(m *message, a args, strict bool) (string, bool) {
+// render expands m for a and returns the name of the first parameter it
+// lacked. Without strict, a missing parameter stays as "{name}"; with it,
+// rendering stops and returns no text.
+func (l *locale) render(m *message, a args, strict bool) (text, missing string) {
 	t := m.forms[catOther]
 	if m.plural {
 		count, ok := a.get(countParam)
-		if !ok && strict {
-			return "", false
+		if !ok {
+			if strict {
+				return "", countParam
+			}
+			missing = countParam
 		}
 		if o, ok := countOperands(count); ok {
 			if form := m.forms[l.rules.category(o)]; form != nil {
@@ -102,7 +106,7 @@ func (l *locale) render(m *message, a args, strict bool) (string, bool) {
 		}
 	}
 	if len(t.parts) == 0 {
-		return t.tail, true
+		return t.tail, missing
 	}
 	var stack [128]byte
 	out := stack[:0]
@@ -111,7 +115,10 @@ func (l *locale) render(m *message, a args, strict bool) (string, bool) {
 		v, ok := a.get(p.param)
 		if !ok {
 			if strict {
-				return "", false
+				return "", p.param
+			}
+			if missing == "" {
+				missing = p.param
 			}
 			out = append(append(append(out, '{'), p.param...), '}')
 			continue
@@ -119,7 +126,7 @@ func (l *locale) render(m *message, a args, strict bool) (string, bool) {
 		out = l.appendValue(out, v)
 	}
 	out = append(out, t.tail...)
-	return string(out), true
+	return string(out), missing
 }
 
 // appendValue writes a parameter value. Lists are joined as the locale

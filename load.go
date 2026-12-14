@@ -21,6 +21,17 @@ type Options struct {
 	// such as toml.Unmarshal of github.com/luminyra/codec/toml. Files ending
 	// in .json are always decoded with encoding/json.
 	Decode func([]byte, any) error
+	// NoBuiltin leaves out the messages of [Builtin], which are otherwise
+	// loaded before the sources.
+	NoBuiltin bool
+	// OnMissing receives each message that could not be served as asked: a
+	// key that no locale has or that only another language has, and a
+	// message whose parameter was not given. It is called once for each
+	// distinct [Missing], for at most 256 of them, so requests cannot flood
+	// it. Keys under "field/" and "veto/format/" are optional and never
+	// reported. Nil logs with slog.Default at level Warn. It may be called
+	// from several goroutines.
+	OnMissing func(Missing)
 	// OnError receives the errors of the reloads that a [Reloader] runs. Nil
 	// logs them with slog.Default at level Warn.
 	OnError func(error)
@@ -37,7 +48,8 @@ type locale struct {
 	separator string
 }
 
-// Load reads the message files of sources, in order; a later message
+// Load reads [Builtin], unless opts.NoBuiltin, and then the message files of
+// sources, in order; a later message
 // replaces an earlier one with the same locale and key. Every file at the top
 // level of a source is a locale file named after its language tag, such as
 // zh-CN.toml or en.json; directories and dot files are ignored. Use fs.Sub
@@ -52,9 +64,17 @@ func Load(opts Options, sources ...fs.FS) (*Bundle, error) {
 		return nil, fmt.Errorf("glot: invalid default locale %q", opts.Default)
 	}
 	locales := make(map[string]*locale)
+	if !opts.NoBuiltin {
+		if err := loadSource(opts, Builtin(), locales); err != nil {
+			return nil, err
+		}
+	}
 	for n, source := range sources {
 		if source == nil {
 			return nil, fmt.Errorf("glot: source %d is nil", n)
+		}
+		if _, again := source.(builtinFS); again && !opts.NoBuiltin {
+			continue // loaded first, so that the other sources override it
 		}
 		if err := loadSource(opts, source, locales); err != nil {
 			return nil, err
@@ -63,7 +83,7 @@ func Load(opts Options, sources ...fs.FS) (*Bundle, error) {
 	if len(locales) == 0 {
 		return nil, errors.New("glot: no locale files")
 	}
-	return newBundle(name, locales)
+	return newBundle(name, locales, &reporter{report: opts.OnMissing})
 }
 
 func loadSource(opts Options, source fs.FS, locales map[string]*locale) error {

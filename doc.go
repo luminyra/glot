@@ -8,9 +8,10 @@
 // serving another script, so that zh-TW readers do not get Simplified
 // Chinese, and [Localizer.T] renders a message.
 //
-// [Bundle.Middleware] puts a localizer into each request's context,
-// [Builtin] holds translations for veto's reasons and trans's codes,
-// [Bundle.Translate] plugs a bundle into github.com/luminyra/trans,
-// [Bundle.Check] finds missing translations in CI, and a [Reloader] loads
-// changed files while the program runs.
+// [Bundle.Middleware] puts a localizer into each request's context.
+// Translations for veto's reasons and trans's messages are loaded by default,
+// and [Bundle.Translate] plugs a bundle into github.com/luminyra/trans.
+// [Bundle.Check] and [Bundle.Require] find missing translations in CI,
+// Options.OnMissing reports them at run time, and a [Reloader] loads changed
+// files while the program runs.
 package glot

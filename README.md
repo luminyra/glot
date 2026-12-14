@@ -11,10 +11,11 @@ glot (from "polyglot") translates what your service says to people, mainly API e
 - **The right script.** Chinese script is inferred from the region, and a reader of one script is never served another: `zh-TW` does not get Simplified Chinese.
 - **Every language's plurals.** The CLDR cardinal rules of all its languages, checked against every sample in the CLDR data.
 - **Named placeholders.** `{name}`, checked when the files load.
-- **Ready for errors.** Built-in English and Simplified Chinese for [veto](https://github.com/luminyra/veto)'s rules and [trans](https://github.com/luminyra/trans)'s codes, and trans translates its errors with a glot bundle.
-- **Checked in CI.** `Check` reports missing and extra keys, placeholder mismatches and missing plural forms.
+- **Ready for errors.** English and Simplified Chinese for [veto](https://github.com/luminyra/veto)'s rules and [trans](https://github.com/luminyra/trans)'s messages are loaded by default, and trans translates its errors with a glot bundle.
+- **Checked in CI.** `Check` reports missing and extra keys, placeholder mismatches and missing plural forms; `Require` fails while one of your errors lacks a translation.
+- **Not silent.** A missing translation or parameter is logged once.
 - **Reload.** Swap in changed files while the program runs; a broken file keeps the last good messages.
-- **Cheap.** Picking a locale does not allocate, and a message without parameters renders in 8 ns. Standard library only.
+- **Cheap.** Picking a locale does not allocate, and a message without parameters renders in 9 ns. Standard library only.
 
 ## Contents
 
@@ -109,6 +110,8 @@ other = "{count} items"
 
 The file name is the locale. Nested tables join their keys with dots, so these are `order.shipped` and `order.items`. A table whose keys are all plural categories (`zero`, `one`, `two`, `few`, `many`, `other`), including `other`, is a plural message. Write `{{` and `}}` for literal braces. A malformed message fails `Load`, not a request.
 
+The built-in messages are loaded first, so your files replace any of them; set `Options.NoBuiltin` to leave them out.
+
 `.json` files are always decoded with `encoding/json`. For other formats set `Options.Decode`, for example to `toml.Unmarshal` or `yaml.Unmarshal` of [codec](https://github.com/luminyra/codec):
 
 ```go
@@ -116,7 +119,7 @@ The file name is the locale. Nested tables join their keys with dots, so these a
 var embedded embed.FS
 
 files, _ := fs.Sub(embedded, "locales")
-bundle, err := glot.Load(glot.Options{Default: "en", Decode: toml.Unmarshal}, glot.Builtin(), files)
+bundle, err := glot.Load(glot.Options{Default: "en", Decode: toml.Unmarshal}, files)
 ```
 
 Every file at the top level of a source is a locale file; directories and dot files are ignored.
@@ -144,35 +147,76 @@ func show(w http.ResponseWriter, r *http.Request) {
 
 ### Translate API errors
 
-A bundle is a `trans.Translator`. trans does the rest for both transports; neither library imports the other:
+A bundle is a `trans.Translator`. Set it once for gRPC and its gateway; neither library imports the other:
 
 ```go
-bundle, err := glot.Load(glot.Options{Default: "en"}, glot.Builtin(), files)
+bundle, err := glot.Load(glot.Options{Default: "en", Decode: toml.Unmarshal}, files)
 
-// gRPC handlers and validation, including the gateway's calls to them.
-unary, stream := mw.ServerChain(mw.Recover(logger), mw.Localize(bundle))
-endpoint := rpc.NewEndpoint(":9090", rpc.Options{UnaryInterceptors: unary, StreamInterceptors: stream})
-
-// HTTP: trans.WriteError and the gateway's own errors, such as 404.
+// Native RPCs and the gateway: handler errors, validation and routing errors.
+endpoint := rpc.NewEndpoint(":9090", rpc.Options{Translator: bundle})
 gw := rest.Mount(endpoint, rest.Options{})
-handler := trans.Chain(gw, trans.Localize(bundle))
+// Or rest.NewServer(rest.ServerOptions{Translator: bundle, ...}).
+
+// Plain net/http handlers using trans.
+handler := trans.Chain(mux, trans.Localize(bundle))
 ```
 
-Your own files hold the messages of your business reasons, with `trans.Params` for their values:
+Your files hold the messages of your business reasons, with `trans.Params` for their values, and the names of your fields:
 
 ```toml
-# errs.Wrap(errOrderNotFound, "load", trans.Params("id", id))
-"orders.example.com/ORDER_NOT_FOUND" = "Order {id} was not found."
+"orders.example.com/ORDER_NOT_FOUND" = "找不到订单 {id}。"
+"field/email" = "邮箱"
+"field/quantity" = "数量"
+"field/items.sku" = "第 {position} 项的商品编号"
 ```
 
 ```text
 GET /v1/orders            Accept-Language: zh-CN
-400 {"detail":"name 为必填项; email 必须是有效的邮箱地址", ...}
+400 {"detail":"邮箱必须是有效的邮箱地址；数量不能大于 10；第 2 项的商品编号为必填项", ...}
 ```
 
-The gateway copies `Accept-Language` into the `accept-language` metadata that `mw.Localize` reads, so a service behind it needs no further wiring. See [trans: Translate error messages](https://github.com/luminyra/trans#translate-error-messages) for the keys and the rules.
+`field/<path>` names a field, with indices left out of the path: `items[1].sku` looks up `field/items.sku`, then `field/sku`. A label may use `{position}` (from 1) or `{index}` (from 0) of the last index. Fields without a label keep their path, and the `field` of each violation in the details never changes. How a name, its message and several violations are joined is itself a message: `veto/format/field`, `veto/format/labelled` (for a label that ends in other than ASCII) and `veto/format/separator`.
 
-`Builtin` holds `veto/<REASON>` for every veto rule and `trans/<CODE>` for every canonical code, plus `trans/HTTP_405`, `HTTP_413` and `HTTP_415`, in `en` and `zh-CN`. To override a built-in message, define the same key in a later source. To add a language, give it these keys.
+The built-ins cover every reason veto and trans produce (`veto/<REASON>`, `veto/type/<name>`), every canonical code and fixed message (`trans/<CODE>`, `trans/INVALID_JSON` and so on) in `en` and `zh-CN`. To add a language, give it these keys; `Check` lists the ones it lacks. See [trans: Translate error messages](https://github.com/luminyra/trans#translate-error-messages) for the rules.
+
+### Require a translation of every error
+
+Keys that exist in no file cannot be found by comparing files. Pass your declared errors to `Require` in a test:
+
+```go
+var errOrderNotFound = orders.Error(trans.NotFound, "ORDER_NOT_FOUND", "Order not found.", "id")
+
+func TestTranslations(t *testing.T) {
+	bundle, err := glot.Load(glot.Options{Default: "en"}, os.DirFS("locales"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bundle.Require(trans.Messages(errOrderNotFound, errOrderClosed)); err != nil {
+		t.Error(err)
+	}
+	if err := bundle.Check(); err != nil {
+		t.Error(err)
+	}
+}
+```
+
+```text
+glot: 2 translation issues
+en: orders.example.com/ORDER_CLOSED: missing
+zh-CN: orders.example.com/ORDER_CLOSED: missing
+```
+
+`Require` wants each key in every locale's own language, the default language included, and reports a translation that uses a parameter the error does not declare: here only `{id}`. It cannot see whether a call site passes `trans.Params`; the missing-parameter report does that at run time. `Require` takes any `map[string]map[string]any` of keys to parameters, so it serves email keys too.
+
+### Find what is missing at run time
+
+A message that cannot be served as asked falls back, to another language or to the program's own English text, and is reported once to `Options.OnMissing`, or logged with `slog` at level Warn:
+
+```text
+level=WARN msg="glot: missing translation" locale=zh-CN key=shop.example.com/ORDER_CLOSED param=id fallback=""
+```
+
+At most 256 distinct problems are reported for a bundle or a reloader, with keys cut to 256 bytes, so keys that come from requests cannot flood the log or grow memory. Field labels and join formats are optional and are not reported.
 
 ### Send an email
 
@@ -196,7 +240,7 @@ For long emails, a template per locale is often easier to translate than many ke
 
 ```go
 func TestTranslations(t *testing.T) {
-	bundle, err := glot.Load(glot.Options{Default: "en"}, glot.Builtin(), os.DirFS("locales"))
+	bundle, err := glot.Load(glot.Options{Default: "en"}, os.DirFS("locales"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,17 +256,17 @@ zh-CN: bye: missing
 zh-CN: greeting: placeholders (default has [name], locale has [])
 ```
 
-`Check` compares every locale with the default one. A regional locale such as `en-GB` may hold only what differs from `en`.
+`Check` compares every locale with the default one, apart from field labels. A regional locale such as `en-GB` may hold only what differs from `en`.
 
 ### Reload while running
 
 ```go
-messages, err := glot.NewReloader(glot.Options{Default: "en"}, glot.Builtin(), os.DirFS("locales"))
+messages, err := glot.NewReloader(glot.Options{Default: "en"}, os.DirFS("locales"))
 
 app.Add(srv.Worker("glot", func(ctx context.Context) error {
 	return messages.Run(ctx, conf.Signal(syscall.SIGHUP), conf.Every(time.Minute))
 }))
-handler := trans.Chain(gw, trans.Localize(messages))
+endpoint := rpc.NewEndpoint(":9090", rpc.Options{Translator: messages})
 ```
 
 A `Reloader` has `For`, `Translate` and `Middleware`, so it goes where a bundle does. A reload that fails keeps the current messages and reports the error to `Options.OnError`, or logs it. `Run` takes any `func(context.Context, func()) error`, which the triggers of [conf](https://github.com/luminyra/conf) are; glot does not import conf. `conf.Poll` watches one file.
@@ -245,13 +289,13 @@ Measured with the benchmarks in this repository (`make bench`; Go 1.27, darwin/a
 
 | Operation | Time | Allocations |
 | --- | --- | --- |
-| `For` with an exact tag | 49 ns | 0 |
-| `For` with a browser's four ranges | 132 ns | 0 |
+| `For` with an exact tag | 50 ns | 0 |
+| `For` with a browser's four ranges | 112 ns | 0 |
 | `For` without a preference | 1.8 ns | 0 |
-| `T`, message without parameters | 7.7 ns | 0 |
-| `T`, plural message with a count | 30 ns | 1 |
+| `T`, message without parameters | 8.9 ns | 0 |
+| `T`, plural message with a count | 31 ns | 1 |
 | Choosing a Russian plural form | 14 ns | 0 |
-| `Load` of the built-in messages | 32 µs | 688 |
+| `Load` of the built-in messages | 40 µs | 865 |
 
 The one allocation of a rendered message is the string it returns.
 
@@ -259,8 +303,8 @@ The one allocation of a rendered message is the string it returns.
 
 | | API |
 | --- | --- |
-| Loading | `Load`, `Options`, `Builtin` |
-| Bundle | `For`, `Translate`, `Check`, `Languages`, `Middleware` |
+| Loading | `Load`, `Options`, `Builtin`, `Missing` |
+| Bundle | `For`, `Translate`, `Check`, `Require`, `Languages`, `Middleware` |
 | Localizer | `T`, `Lookup`, `Language`, `NewContext`, `FromContext` |
 | Reload | `NewReloader`, `Reloader.Reload`, `Run`, `Bundle`, `For`, `Translate`, `Middleware` |
 | Checking | `CheckError`, `Issue`, `IssueKind` |

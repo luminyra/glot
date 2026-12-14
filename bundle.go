@@ -22,6 +22,7 @@ type Bundle struct {
 type Localizer struct {
 	tag, script string
 	chain       []*locale
+	missing     *reporter
 }
 
 // preferred is the region that stands for a language and script when a
@@ -30,7 +31,7 @@ var preferred = map[string]string{"zh-Hans": "CN", "zh-Hant": "TW", "en": "US", 
 
 func scriptKey(lang, script string) string { return lang + "-" + script }
 
-func newBundle(fallback string, locales map[string]*locale) (*Bundle, error) {
+func newBundle(fallback string, locales map[string]*locale, missing *reporter) (*Bundle, error) {
 	groups := make(map[string][]*locale)
 	names := make([]string, 0, len(locales))
 	for name, l := range locales {
@@ -81,7 +82,7 @@ func newBundle(fallback string, locales map[string]*locale) (*Bundle, error) {
 	}
 	for _, name := range names {
 		l := locales[name]
-		localizer := &Localizer{tag: name, script: l.script, chain: chain(l)}
+		localizer := &Localizer{tag: name, script: l.script, chain: chain(l), missing: missing}
 		b.exact[name] = localizer
 		b.localizers = append(b.localizers, localizer)
 	}
@@ -153,24 +154,47 @@ func (l *Localizer) find(key string) (*locale, *message) {
 // pairs, as in T("greeting", "name", user). It returns key when there is no
 // message, and leaves "{name}" for a parameter that is not given. The count
 // parameter selects the form of a plural message. Values are not escaped.
+// Problems are reported to Options.OnMissing.
 func (l *Localizer) T(key string, kv ...any) string {
 	from, m := l.find(key)
 	if m == nil {
+		l.report(key, "", nil)
 		return key
 	}
-	s, _ := from.render(m, args{pairs: kv}, false)
+	s, missing := from.render(m, args{pairs: kv}, false)
+	l.report(key, missing, from)
 	return s
 }
 
 // Lookup returns the message for key with params. It reports false when
 // there is no message, or the message needs a parameter that params does not
-// hold, such as count for a plural message.
+// hold, such as count for a plural message. Both are reported to
+// Options.OnMissing.
 func (l *Localizer) Lookup(key string, params map[string]any) (string, bool) {
 	from, m := l.find(key)
 	if m == nil {
+		l.report(key, "", nil)
 		return "", false
 	}
-	return from.render(m, args{params: params}, true)
+	s, missing := from.render(m, args{params: params}, true)
+	l.report(key, missing, from)
+	return s, missing == ""
+}
+
+// report records that key was missing, lacked the parameter param, or was
+// served by from in another language.
+func (l *Localizer) report(key, param string, from *locale) {
+	if l == nil {
+		return
+	}
+	switch {
+	case param != "":
+		l.missing.add(Missing{Locale: l.tag, Key: key, Param: param})
+	case from == nil:
+		l.missing.add(Missing{Locale: l.tag, Key: key})
+	case from != l.chain[0] && (from.lang != l.chain[0].lang || from.script != l.script):
+		l.missing.add(Missing{Locale: l.tag, Key: key, Fallback: from.tag})
+	}
 }
 
 type contextKey struct{}
