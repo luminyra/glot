@@ -1,4 +1,4 @@
-<img align="right" src="https://images.luminyra.dev/luminyra/github/glot/logo-v4.webp" alt="Two speech bubbles." width="96" height="96">
+<img align="right" src="https://images.luminyra.dev/luminyra/github/glot/logo-v5.webp" alt="Two overlapping speech bubbles with different marks." width="96" height="96">
 
 # glot
 
