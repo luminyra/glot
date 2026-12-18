@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestMissing(t *testing.T) {
@@ -128,5 +129,14 @@ func TestRequire(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestMissingKeyCutAtRuneBoundary(t *testing.T) {
+	var got Missing
+	r := reporter{report: func(m Missing) { got = m }}
+	r.add(Missing{Locale: "zh-CN", Key: "kk" + strings.Repeat("语", 100)}) // byte 256 is inside a rune
+	if len(got.Key) != 254 || !utf8.ValidString(got.Key) {
+		t.Errorf("key cut to %d bytes, valid %t", len(got.Key), utf8.ValidString(got.Key))
 	}
 }

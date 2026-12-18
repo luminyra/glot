@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Missing.Key` is cut at a character boundary, so a long key with multi-byte characters is no longer reported as invalid UTF-8.
+
 ## [0.1.0] - 2026-12-14
 
 Released as `v0.1.0`.

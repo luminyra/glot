@@ -4,13 +4,15 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 // Missing describes a message that could not be served as asked.
 type Missing struct {
 	// Locale is the locale that was asked for.
 	Locale string
-	// Key is the message key, cut to 256 bytes.
+	// Key is the message key, cut to at most 256 bytes at a character
+	// boundary.
 	Key string
 	// Param is the parameter the message needs and was not given, or "" when
 	// the message itself is missing.
@@ -55,7 +57,11 @@ func (r *reporter) add(m Missing) {
 		return
 	}
 	if len(m.Key) > maxKey {
-		m.Key = m.Key[:maxKey]
+		n := maxKey
+		for n > 0 && !utf8.RuneStart(m.Key[n]) {
+			n--
+		}
+		m.Key = m.Key[:n]
 	}
 	r.mu.Lock()
 	if len(r.seen) >= maxReports || r.seen[m] {
