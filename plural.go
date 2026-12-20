@@ -261,10 +261,10 @@ func rulesFor(name string) *pluralRules {
 		if p, ok := rules[name]; ok {
 			return p
 		}
-		at := strings.LastIndexByte(name, '-')
-		if at < 0 {
+		parent, _, found := strings.CutLast(name, "-")
+		if !found {
 			return nil
 		}
-		name = name[:at]
+		name = parent
 	}
 }
