@@ -118,7 +118,7 @@ func producedKeys(t *testing.T) []string {
 		}
 	}
 	// Statuses whose message differs from their code's own.
-	for _, status := range []string{"405", "413", "415"} {
+	for _, status := range []string{"405", "408", "413", "415"} {
 		keys["trans/HTTP_"+status] = true
 	}
 	sorted := make([]string, 0, len(keys))

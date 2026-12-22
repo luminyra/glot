@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Translations in `en` and `zh-CN` of veto's new reasons: `NOT_BLANK`, `HTTPS`, `E164`, `IP`, `CIDR`, `CURRENCY`, `COUNTRY`, `SLUG`, `SEMVER`, `LUHN` and `JSON`.
+
+### Fixed
+
+- `trans/HTTP_408`, which trans's gateway answers when a request body takes too long to arrive, is translated in `en` and `zh-CN`; it used to stay `Request Timeout`.
+
 ## [0.1.1] - 2026-12-18
 
 Released as `v0.1.1`.
