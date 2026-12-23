@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/luminyra/conc"
 )
 
 // Reloader holds a bundle that can be loaded again while the program runs. A
@@ -87,45 +89,8 @@ func (r *Reloader) Run(ctx context.Context, triggers ...func(context.Context, fu
 		return errRunning
 	}
 	defer r.running.Store(false)
-	kick := make(chan struct{}, 1)
-	notify := func() {
-		select {
-		case kick <- struct{}{}:
-		default:
-		}
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	var wg sync.WaitGroup
-	defer func() {
-		cancel()
-		wg.Wait()
-	}()
-	for _, trigger := range triggers {
-		wg.Go(func() {
-			if err := trigger(ctx, notify); err != nil && ctx.Err() == nil {
-				r.report(err)
-			}
-		})
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-kick:
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(r.debounce):
-		}
-		select {
-		case <-kick:
-		default:
-		}
-		if err := r.Reload(); err != nil {
-			r.report(err)
-		}
-	}
+	conc.Coalesce(ctx, r.debounce, r.Reload, r.report, triggers...)
+	return nil
 }
 
 func (r *Reloader) report(err error) {

@@ -1,5 +1,5 @@
 // Package glot translates messages, such as API errors and emails, into the
-// reader's language. It uses the standard library only.
+// reader's language. It has no third-party dependencies.
 //
 // [Load] reads one file per locale from one or more file systems, later ones
 // overriding earlier ones. Messages have named placeholders, "{name}", and

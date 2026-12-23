@@ -10,6 +10,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Translations in `en` and `zh-CN` of veto's new reasons: `NOT_BLANK`, `HTTPS`, `E164`, `IP`, `CIDR`, `CURRENCY`, `COUNTRY`, `SLUG`, `SEMVER`, `LUHN` and `JSON`.
 
+### Changed
+
+- `Reloader.Run` runs on `conc.Coalesce`. The behavior is the same. Needs an unreleased version of conc, a new dependency that uses only the standard library.
+
 ### Fixed
 
 - `trans/HTTP_408`, which trans's gateway answers when a request body takes too long to arrive, is translated in `en` and `zh-CN`; it used to stay `Request Timeout`.

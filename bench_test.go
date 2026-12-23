@@ -1,6 +1,10 @@
 package glot
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"testing/fstest"
+)
 
 func BenchmarkFor(b *testing.B) {
 	bundle := load(b, Options{}, Builtin())
@@ -47,5 +51,34 @@ func BenchmarkLoad(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		load(b, Options{}, Builtin())
+	}
+}
+
+// BenchmarkRun measures one notification through Reloader.Run to the report
+// of the failed reload it causes, with a debounce too short to matter.
+func BenchmarkRun(b *testing.B) {
+	source := files("en.json", `{"k":"one"}`)
+	reloaded := make(chan struct{}, 1)
+	r, err := NewReloader(Options{NoBuiltin: true, OnError: func(error) { reloaded <- struct{}{} }}, source)
+	if err != nil {
+		b.Fatal(err)
+	}
+	r.debounce = 1
+	source["en.json"] = &fstest.MapFile{Data: []byte(`{`)}
+	ready := make(chan func(), 1)
+	ctx, cancel := context.WithCancel(b.Context())
+	done := make(chan error)
+	go func() {
+		done <- r.Run(ctx, func(ctx context.Context, notify func()) error { ready <- notify; <-ctx.Done(); return nil })
+	}()
+	notify := <-ready
+	b.ReportAllocs()
+	for b.Loop() {
+		notify()
+		<-reloaded
+	}
+	cancel()
+	if err := <-done; err != nil {
+		b.Fatal(err)
 	}
 }

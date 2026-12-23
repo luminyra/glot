@@ -17,7 +17,7 @@ glot (from "polyglot") translates what your service says to people, mainly API e
 - **Checked in CI.** `Check` reports missing and extra keys, placeholder mismatches and missing plural forms; `Require` fails while one of your errors lacks a translation.
 - **Not silent.** A missing translation or parameter is logged once.
 - **Reload.** Swap in changed files while the program runs; a broken file keeps the last good messages.
-- **Cheap.** Picking a locale does not allocate, and a message without parameters renders in 9 ns. Standard library only.
+- **Cheap.** Picking a locale does not allocate, and a message without parameters renders in 9 ns. No third-party dependencies.
 
 <p align="center">
   <img src="https://images.luminyra.dev/luminyra/github/glot/cover-v4.webp" alt="Two speech bubbles rise from the facing pages of a dictionary." width="640">
@@ -40,7 +40,7 @@ glot is for server-side text: error responses, emails, notifications. It suits a
 | Numbers, dates and currency formatting | No | Numbers and currency | No |
 | Gender and select, ordinals | No | Select | No |
 | Script-safe matching | Built in | `language.Matcher`, which may offer a related script | `language.Matcher` |
-| Dependencies | None | `golang.org/x` | `golang.org/x/text` |
+| Dependencies | Luminyra `conc` | `golang.org/x` | `golang.org/x/text` |
 
 Use `x/text` when you need locale-aware number formatting or its full BCP 47 matching. Use glot when you want small files, strict matching and translated API errors.
 
@@ -52,7 +52,7 @@ glot does not format numbers or dates: pass the text you want shown. It does not
 go get github.com/luminyra/glot
 ```
 
-glot requires Go 1.27 or later and uses the standard library only. The CLDR plural data it embeds is under the Unicode License V3, in [data/LICENSE-UNICODE](data/LICENSE-UNICODE).
+glot requires Go 1.27 or later and depends on the standard library and [conc](https://github.com/luminyra/conc), which itself uses only the standard library. The CLDR plural data it embeds is under the Unicode License V3, in [data/LICENSE-UNICODE](data/LICENSE-UNICODE).
 
 ## Getting started
 
